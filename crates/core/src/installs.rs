@@ -613,7 +613,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::env::set_var("812GLAUNCHER_HOME", &dir);
-        let pid = spawn_task("epic", "CancelMe", "Cancel Me", "install", "sh", vec!["-c".into(), "sleep 30".into()], 0.0).unwrap();
+        // Простой одиночный процесс без оболочки: оболочка может оставить дочерний sleep,
+        // который держит pipes открытыми и не даёт waiter-потоку забрать zombie.
+        let pid = spawn_task("epic", "CancelMe", "Cancel Me", "install", "sleep", vec!["30".into()], 0.0).unwrap();
         for _ in 0..60 {
             if load().get("epic:CancelMe").map(|s| s.pid) == Some(pid) {
                 break;
