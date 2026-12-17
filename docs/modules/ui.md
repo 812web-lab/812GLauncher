@@ -189,3 +189,9 @@ CSS-переменные цветов/линий, классы `.nav-item`, `.st
 - `installUpdateClick()`: подтверждение через `confirm`, опрос `update_progress` каждые 350 мс, `invoke('install_update')`,
   тост и статус; ошибки показываются в `#updateProgressText` и тостом.
 - В демо-режиме (`MOCK`) есть `app_version`, `check_update` (доступно демо-обновление 0.1.2), `install_update`, `update_progress`.
+
+## Окно запуска (splash.html)
+- Отдельная страница `ui/splash.html` в пиксельном стиле: бренд, версия, полоса прогресса, статус, процент.
+- JS вызывает `app_version`, `startup_begin`, опрашивает `startup_status` каждые 180 мс; при `downloading` показывает МБ.
+- Главное окно `index.html` после открытия проверяет `startup_status` и при `offline`/`error` показывает тост
+  «АВТОНОМНЫЙ РЕЖИМ».

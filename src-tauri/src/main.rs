@@ -935,7 +935,7 @@ fn update_install_supported() -> bool {
 }
 #[cfg(target_os = "windows")]
 fn update_install_supported() -> bool {
-    true
+    !cfg!(debug_assertions)
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn update_install_supported() -> bool {

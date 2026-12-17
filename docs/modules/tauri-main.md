@@ -134,3 +134,13 @@
   `write_linux_apply_script` + `/bin/sh`, на Windows запуск exe с `/S`, затем `app.exit(0)` через 1.5 с.
 - `update_progress() -> UpdateProgress { active, percent, downloaded_mb, total_mb, message }` из статического `UPDATE_PROGRESS`.
 - В `generate_handler!` добавлены `app_version`, `check_update`, `install_update`, `update_progress`.
+
+## Окно запуска (splash)
+- Главное окно `main` создаётся скрытым (`visible: false`), в `.setup` создаётся окно `splash` (`splash.html`, 460x240,
+  без декораций, всегда сверху). `setup_splash` при ошибке создания показывает `main`.
+- `startup_begin` запускает `startup_worker` в фоновом потоке; `startup_status` отдаёт `{phase, percent, downloaded_mb, total_mb, offline, message}`.
+- `startup_worker` делает 5 попыток проверки обновлений с таймаутом 2.5 с и паузой 1.2 с: нет сети -> `phase=offline`,
+  «НЕТ СЕТИ. ЗАПУСК В АВТОНОМНОМ РЕЖИМЕ», затем `finish_startup_ui` показывает `main` и закрывает `splash`;
+  404 релизов -> «СКАНИРОВАНИЕ ЗАВЕРШЕНО»; новая версия -> скачивание с прогрессом 20..90%, установка 95%,
+  затем `app.exit(0)` (Linux: скрипт ждёт PID и подменяет AppImage; Windows: `/S` установщик).
+- `update_install_supported`: Linux только при наличии `APPIMAGE`, Windows только release-сборка (`!cfg!(debug_assertions)`).

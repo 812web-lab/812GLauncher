@@ -642,3 +642,15 @@ Steam/Epic в карточке; Proton из Steam для Epic; самоучёт 
     (секрет создан в приватном репозитории, в лаунчер не вшивается);
   - обновлены `README.md`, `docs/modules/core-update.md`, `docs/modules/tauri-main.md`, `docs/modules/ui.md`;
   - реальная сборка/публикация первого релиза через Actions ещё не запускалась, Windows-компиляция проверена кросс-проверкой.
+
+- Переход на публичный репозиторий и окно запуска 17.12.2026:
+  - `812web-lab/812GLauncher` открыт (public), релизы и `latest.json` теперь в нём же; workflow использует
+    встроенный `GITHUB_TOKEN` и `contents: write`, секрет `RELEASES_TOKEN` удалён;
+  - первый релиз `v0.1.1` собран GitHub Actions: AppImage (107 МБ) и Windows NSIS exe (326 МБ) опубликованы в
+    `812web-lab/812GLauncher/releases/tag/v0.1.1`, `latest.json` доступен без авторизации;
+  - исправлена сборка AppImage: MangoHud-библиотеки хранятся в ресурсах как `.so.gz` и распаковываются в
+    `data_dir/mangohud/lib` (`flate2`), чтобы `linuxdeploy` не проверял ldd у бинарников с glibc 2.43;
+  - добавлено окно запуска `ui/splash.html` + `startup_begin`/`startup_status` в `main.rs`: проверка обновлений
+    с 5 попытками по 2.5 с, прогресс скачивания/установки, автономный режим без сети, автоматическая подмена
+    AppImage/запуск установщика; главное окно создаётся скрытым и показывается после проверки;
+  - `check_update_with_timeout` в ядре; тестов по-прежнему 78.

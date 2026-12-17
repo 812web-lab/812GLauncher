@@ -116,14 +116,15 @@ ui/ (HTML/CSS/JS) ──invoke──▶ src-tauri/src/main.rs ──▶ crates/c
 
 ## Автообновления
 
-- Исходный код: приватный репозиторий `812web-lab/812GLauncher`.
-- Готовые сборки: публичный репозиторий `812web-lab/812GLauncher-releases` (только AppImage, exe и `latest.json`).
+- Исходный код и релизы: публичный репозиторий `812web-lab/812GLauncher` (открытый код).
+- Готовые сборки: релизы этого же репозитория (AppImage, exe и `latest.json`).
 - В настройках вкладка «ОБНОВЛЕНИЯ»: проверка, описание версии, скачивание с прогрессом, установка.
 - Linux: лаунчер подменяет свой AppImage через скрипт `data_dir/updates/apply-update.sh` и перезапускается.
   Автоустановка работает только у сборки AppImage (в dev-режиме из исходников кнопка вернёт ошибку).
 - Windows: запускается тихий установщик NSIS (`/S`), затем лаунчер закрывается.
-- Манифест: `https://github.com/812web-lab/812GLauncher-releases/releases/latest/download/latest.json`,
+- Манифест: `https://github.com/812web-lab/812GLauncher/releases/latest/download/latest.json`,
   SHA-256 проверяется после скачивания.
-- Релиз запускается тегом `vX.Y.Z` в приватном репозитории или вручную через GitHub Actions `Release`;
-  workflow `.github/workflows/release.yml` собирает AppImage на Ubuntu 22.04 и exe на Windows, публикует в
-  публичный репозиторий релизов (секрет `RELEASES_TOKEN`).
+- При старте показывается маленькое окно запуска (`ui/splash.html`): проверка обновлений, прогресс,
+  затем главное окно. Если сети нет, 5 попыток с коротким таймаутом, затем запуск в автономном режиме.
+- Релиз запускается тегом `vX.Y.Z` или вручную через GitHub Actions `Release`; workflow `.github/workflows/release.yml`
+  собирает AppImage на Ubuntu 22.04 и exe на Windows и публикует их в релизы этого же репозитория (встроенный `GITHUB_TOKEN`).

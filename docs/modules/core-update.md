@@ -1,16 +1,15 @@
 # core-update: автообновление лаунчера
 
 ## Назначение
-Проверка и скачивание обновлений 812GLauncher из публичного репозитория релизов. Исходники остаются в
-приватном `812web-lab/812GLauncher`; в публичном `812web-lab/812GLauncher-releases` только бинарники.
+Проверка и скачивание обновлений 812GLauncher из релизов публичного репозитория `812web-lab/812GLauncher`.
 
 ## Файл
 - `crates/core/src/update.rs` (`pub mod update;` в `lib.rs`).
 - Зависимость `sha2 = "0.10"` для проверки SHA-256.
 
 ## Константы
-- `RELEASES_REPO = "812web-lab/812GLauncher-releases"`.
-- `MANIFEST_URL = "https://github.com/812web-lab/812GLauncher-releases/releases/latest/download/latest.json"`.
+- `RELEASES_REPO = "812web-lab/812GLauncher"`.
+- `MANIFEST_URL = "https://github.com/812web-lab/812GLauncher/releases/latest/download/latest.json"`.
 
 ## Формат latest.json
 ```json
@@ -31,6 +30,8 @@
 - `version_parts` (приватная), `current_platform() -> "linux" | "windows"`, `select_asset(&manifest, platform)`.
 - `check_update(current_version, platform, http: &dyn HttpClient) -> Result<UpdateCheck, CoreError>`:
   GET `MANIFEST_URL`, парсинг JSON, выбор файла под ОС; `available` = версия новее (файл может отсутствовать).
+- `check_update_with_timeout(current_version, platform, timeout) -> Result<UpdateCheck, CoreError>`: то же через ureq с коротким
+  таймаутом (2.5 с) для окна запуска, чтобы при отсутствии сети быстро перейти к автономному режиму.
 - `download_asset(asset, dest_dir, progress) -> Result<PathBuf, CoreError>`: синхронное скачивание через ureq
   (таймаут 900 с), запись в `.part`, SHA-256 потоком, удаление `.part` при несовпадении, атомарное переименование;
   `progress(скачано, всего)` вызывается примерно раз в 256 КБ; всего = 0 если нет Content-Length.
@@ -52,3 +53,12 @@ Tauri-команды `app_version`, `check_update`, `install_update`, `update_pr
 - Прогресс хранится в `UPDATE_PROGRESS: Mutex<Option<UpdateProgress>>` и читается командой `update_progress`.
 - Секрет `RELEASES_TOKEN` в GitHub Actions нужен только для публикации в публичный репозиторий релизов; в сам лаунчер
   токен не вшивается.
+
+## Окно запуска (splash)
+- `ui/splash.html` опрашивает `startup_status` и вызывает `startup_begin`.
+- `startup_worker` в `main.rs`: 5 попыток `check_update_with_timeout(2.5s)`; при ошибках сети показывает
+  «ПОИСК СЕТИ...» и после попыток открывает главное окно в режиме `offline`; при 404 (релизов ещё нет)
+  завершает сканирование; если версия новее, качает `download_asset` с прогрессом, проверяет SHA-256 и применяет
+  (Linux: `apply-update.sh` + перезапуск; Windows: установщик `/S`). В dev-режиме Linux (без `APPIMAGE`) обновление
+  не устанавливается, главное окно открывается после сообщения.
+- `startup_begin` идемпотентен (`STARTUP_STARTED`), `startup_status` возвращает `StartupStatus`.
