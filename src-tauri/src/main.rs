@@ -1715,9 +1715,12 @@ fn free_disk_bytes(dir: &std::path::Path) -> u64 {
 }
 
 /// Системная информация для окна «О моей системе» (локально, без сети).
+/// На Windows сбор идёт через PowerShell/WMI, поэтому выполняем в фоновом потоке.
 #[tauri::command]
-fn system_info() -> launcher_core::sysinfo::SystemInfo {
-    launcher_core::sysinfo::collect()
+async fn system_info() -> Result<launcher_core::sysinfo::SystemInfo, String> {
+    tauri::async_runtime::spawn_blocking(launcher_core::sysinfo::collect)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Копирование текста в системный буфер обмена (кнопка «СКОПИРОВАТЬ» в окне «О моей системе»).

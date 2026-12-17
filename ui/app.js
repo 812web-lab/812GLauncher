@@ -100,7 +100,7 @@
         }
         return { description: '', release_date: '', developers: '', publishers: '', genres: '', protondb: '' };
       case 'app_version':
-        return '0.1.0';
+        return '0.1.2';
       case 'startup_status':
         return { phase: 'done', percent: 100, downloaded_mb: 0, total_mb: 0, offline: false, message: 'СКАНИРОВАНИЕ ЗАВЕРШЕНО' };
       case 'check_update':
@@ -279,6 +279,7 @@
     settingsTab: 'stores',
     update: null,
     updatePolling: null,
+    launcherVersion: '',
     components: {},
     compChoice: {},
     compLangChoice: {},
@@ -752,6 +753,15 @@
         others.map((p) => '<button type="button" class="btn profile-pick" data-profile="' + esc(p.id) + '">' + esc(p.nickname) + '</button>').join('') +
         '</div>'
       : '';
+    const supportBlock =
+      '<div class="profile-support">' +
+        '<div class="side-label">ОБРАТНАЯ СВЯЗЬ</div>' +
+        '<div class="profile-actions profile-support-actions">' +
+          '<button type="button" class="btn" id="bugReportBtn">СООБЩИТЬ О БАГЕ</button>' +
+          '<button type="button" class="btn" id="featureRequestBtn">ПРЕДЛОЖИТЬ ОБНОВЛЕНИЕ</button>' +
+        '</div>' +
+        '<em class="profile-note">Кнопки пока не подключены: отправка баг-репортов и предложений появится после входа через Telegram и подключения единого Telegram-бота 812WEB.</em>' +
+      '</div>';
 
     if (cur) {
       holder.innerHTML =
@@ -761,7 +771,8 @@
         '<div class="side-label">АВТОРИЗОВАНО</div>' +
         '<div class="auth-logos auth-logos-big" id="profileAuth"></div>' +
         '<div class="profile-actions"><button type="button" class="btn" id="profileLogoutBtn">ВЫЙТИ ИЗ ПРОФИЛЯ</button></div>' +
-        otherRows;
+        otherRows +
+        supportBlock;
     } else {
       holder.innerHTML =
         '<div class="profile-register">' +
@@ -775,7 +786,8 @@
           '<em class="profile-note">Вход через Telegram (OAuth) появится после подключения бота и домена. Сейчас профиль создаётся локально на этом компьютере.</em>' +
         '</div>' +
         statsHtml +
-        otherRows;
+        otherRows +
+        supportBlock;
     }
     renderAuth();
   }
@@ -1617,6 +1629,14 @@
       applyTheme(state.config && state.config.ui && state.config.ui.accent);
       switchView('library');
     });
+    const profileHolder = $('profileContent');
+    if (profileHolder) profileHolder.addEventListener('click', (e) => {
+      const b = e.target.closest('#bugReportBtn, #featureRequestBtn');
+      if (!b) return;
+      showToast(b.id === 'bugReportBtn'
+        ? 'ОТПРАВКА БАГ-РЕПОРТА ПОЯВИТСЯ ПОСЛЕ ПОДКЛЮЧЕНИЯ TELEGRAM-БОТА'
+        : 'ОТПРАВКА ПРЕДЛОЖЕНИЯ ПОЯВИТСЯ ПОСЛЕ ПОДКЛЮЧЕНИЯ TELEGRAM-БОТА', 4500);
+    });
 
     // Оверлей: положение, ориентация, включение метрик и порядок счётчиков.
     const ovSec = document.querySelector('#view-settings .set-section[data-cat="overlay"]');
@@ -2263,6 +2283,20 @@
     setTimeout(() => checkForUpdates(true), 1200);
   }
 
+  async function loadLauncherVersion() {
+    try {
+      const v = await invoke('app_version');
+      if (v) {
+        state.launcherVersion = String(v);
+        const el = $('launcherVersion');
+        if (el) el.textContent = 'v' + state.launcherVersion;
+      }
+    } catch (e) {
+      const el = $('launcherVersion');
+      if (el) el.textContent = 'v?';
+    }
+  }
+
   async function init() {
     state.favorites = loadFavs();
     try { state.sortMode = localStorage.getItem('812gl-sort') || 'default'; } catch (e) { state.sortMode = 'default'; }
@@ -2276,6 +2310,7 @@
       state.config = { steam: {}, epic: {}, battlenet: {}, proton: {} };
       setStatus('КОНФИГ: ' + String(e));
     }
+    await loadLauncherVersion();
     await loadProtonTools();
     await loadProfiles();
     fillSettings();
