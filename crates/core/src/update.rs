@@ -15,10 +15,10 @@ use crate::error::CoreError;
 use crate::net::HttpClient;
 
 /// Публичный репозиторий только с бинарными релизами (без исходников).
-pub const RELEASES_REPO: &str = "812web-lab/812GLauncher-releases";
+pub const RELEASES_REPO: &str = "812web-lab/812GLauncher";
 /// Манифест последнего релиза.
 pub const MANIFEST_URL: &str =
-    "https://github.com/812web-lab/812GLauncher-releases/releases/latest/download/latest.json";
+    "https://github.com/812web-lab/812GLauncher/releases/latest/download/latest.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct UpdateAsset {
@@ -102,14 +102,8 @@ pub fn select_asset(manifest: &UpdateManifest, platform: &str) -> Option<UpdateA
     }
 }
 
-/// Проверка обновлений по манифесту из публичного репозитория релизов.
-pub fn check_update(
-    current_version: &str,
-    platform: &str,
-    http: &dyn HttpClient,
-) -> Result<UpdateCheck, CoreError> {
-    let raw = http.get(MANIFEST_URL)?;
-    let manifest: UpdateManifest = serde_json::from_str(&raw)
+fn check_from_raw(raw: &str, current_version: &str, platform: &str) -> Result<UpdateCheck, CoreError> {
+    let manifest: UpdateManifest = serde_json::from_str(raw)
         .map_err(|e| CoreError::new(format!("манифест обновлений: {e}")))?;
     if manifest.version.trim().is_empty() {
         return Err(CoreError::new("манифест обновлений: пустая версия"));
@@ -123,6 +117,39 @@ pub fn check_update(
         pub_date: manifest.pub_date,
         asset,
     })
+}
+
+/// Проверка обновлений по манифесту из публичного репозитория релизов.
+pub fn check_update(
+    current_version: &str,
+    platform: &str,
+    http: &dyn HttpClient,
+) -> Result<UpdateCheck, CoreError> {
+    let raw = http.get(MANIFEST_URL)?;
+    check_from_raw(&raw, current_version, platform)
+}
+
+/// Проверка обновлений с коротким таймаутом (для окна запуска: быстрый выход при отсутствии сети).
+pub fn check_update_with_timeout(
+    current_version: &str,
+    platform: &str,
+    timeout: Duration,
+) -> Result<UpdateCheck, CoreError> {
+    let res = ureq::get(MANIFEST_URL).timeout(timeout).call();
+    let raw = match res {
+        Ok(resp) => resp
+            .into_string()
+            .map_err(|e| CoreError::new(format!("http body: {e}")))?,
+        Err(ureq::Error::Status(code, resp)) => {
+            let text = resp.into_string().unwrap_or_default();
+            return Err(CoreError::new(format!(
+                "http {code}: {}",
+                text.chars().take(200).collect::<String>()
+            )));
+        }
+        Err(e) => return Err(CoreError::new(format!("http: {e}"))),
+    };
+    check_from_raw(&raw, current_version, platform)
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {

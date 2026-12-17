@@ -101,6 +101,8 @@
         return { description: '', release_date: '', developers: '', publishers: '', genres: '', protondb: '' };
       case 'app_version':
         return '0.1.0';
+      case 'startup_status':
+        return { phase: 'done', percent: 100, downloaded_mb: 0, total_mb: 0, offline: false, message: 'СКАНИРОВАНИЕ ЗАВЕРШЕНО' };
       case 'check_update':
         return { current_version: '0.1.0', latest_version: '0.1.2', available: true, notes: 'Демо-обновление: улучшения оверлея и исправления.', pub_date: '2026-12-17', asset: { name: '812GLauncher_0.1.2_amd64.AppImage', url: 'https://example.com/demo.AppImage', sha256: 'demo' } };
       case 'install_update':
@@ -2280,6 +2282,12 @@
     await refresh();
     pollInstallStates();
     initUpdates();
+    try {
+      const st = await invoke('startup_status');
+      if (st && (st.offline || st.phase === 'offline' || st.phase === 'error')) {
+        showToast('АВТОНОМНЫЙ РЕЖИМ: НЕТ СЕТИ ИЛИ ОБНОВЛЕНИЕ НЕДОСТУПНО', 6500);
+      }
+    } catch (e) { /* статус запуска не критичен */ }
   }
 
   init();

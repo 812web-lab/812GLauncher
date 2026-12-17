@@ -886,6 +886,309 @@ struct OverlayPoll {
 }
 
 /// Опрос оверлеем: настройки + свежие метрики + цвет акцента лаунчера.
+/* ------------------------------------------------------------------ окно запуска (как в Steam) */
+
+#[derive(Serialize, Clone, Default)]
+struct StartupStatus {
+    phase: String,
+    percent: f32,
+    downloaded_mb: f64,
+    total_mb: f64,
+    offline: bool,
+    message: String,
+}
+
+static STARTUP_STATUS: std::sync::Mutex<Option<StartupStatus>> = std::sync::Mutex::new(None);
+static STARTUP_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn set_startup(phase: &str, message: &str, percent: f32, downloaded: u64, total: u64, offline: bool) {
+    let mut guard = STARTUP_STATUS.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = Some(StartupStatus {
+        phase: phase.to_string(),
+        percent: percent.clamp(0.0, 100.0),
+        downloaded_mb: downloaded as f64 / (1024.0 * 1024.0),
+        total_mb: total as f64 / (1024.0 * 1024.0),
+        offline,
+        message: message.to_string(),
+    });
+}
+
+/// Статус запуска для окна splash (опрос каждые ~180 мс).
+#[tauri::command]
+fn startup_status() -> StartupStatus {
+    STARTUP_STATUS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_else(|| StartupStatus {
+            phase: "checking".into(),
+            message: "ЗАПУСК...".into(),
+            ..Default::default()
+        })
+}
+
+#[cfg(target_os = "linux")]
+fn update_install_supported() -> bool {
+    std::env::var("APPIMAGE")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false)
+}
+#[cfg(target_os = "windows")]
+fn update_install_supported() -> bool {
+    true
+}
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn update_install_supported() -> bool {
+    false
+}
+
+/// Показать главное окно и закрыть splash (вызывается с любого потока).
+fn finish_startup_ui(app: &AppHandle) {
+    let app_thread = app.clone();
+    let app_show = app.clone();
+    let _ = app_thread.run_on_main_thread(move || {
+        if let Some(main) = app_show.get_webview_window("main") {
+            let _ = main.show();
+            let _ = main.set_focus();
+        }
+        if let Some(splash) = app_show.get_webview_window("splash") {
+            let _ = splash.close();
+        }
+    });
+}
+
+fn startup_soft_fail(app: &AppHandle, message: &str) {
+    set_startup("error", message, 100.0, 0, 0, true);
+    std::thread::sleep(Duration::from_millis(1600));
+    finish_startup_ui(app);
+}
+
+fn startup_worker(app: AppHandle) {
+    let current = app.package_info().version.to_string();
+    let platform = launcher_core::update::current_platform();
+    let attempts = 5u32;
+    let mut check = None;
+    let mut last_error = String::new();
+    for attempt in 1..=attempts {
+        set_startup(
+            "checking",
+            &format!("ПОИСК СЕТИ И ПРОВЕРКА ОБНОВЛЕНИЙ... ПОПЫТКА {attempt}/{attempts}"),
+            6.0 + (attempt as f32 / attempts as f32) * 16.0,
+            0,
+            0,
+            false,
+        );
+        match launcher_core::update::check_update_with_timeout(
+            &current,
+            platform,
+            Duration::from_millis(2500),
+        ) {
+            Ok(c) => {
+                check = Some(c);
+                break;
+            }
+            Err(e) => {
+                let msg = e.to_string();
+                // 404 от releases/latest/download означает, что релизов ещё нет: это не офлайн.
+                if msg.contains("http 404") {
+                    set_startup("done", "СКАНИРОВАНИЕ ЗАВЕРШЕНО", 100.0, 0, 0, false);
+                    std::thread::sleep(Duration::from_millis(500));
+                    finish_startup_ui(&app);
+                    return;
+                }
+                last_error = msg;
+                if attempt < attempts {
+                    std::thread::sleep(Duration::from_millis(1200));
+                }
+            }
+        }
+    }
+    let check = match check {
+        Some(c) => c,
+        None => {
+            eprintln!("[startup] сеть недоступна: {last_error}");
+            set_startup(
+                "offline",
+                "НЕТ СЕТИ. ЗАПУСК В АВТОНОМНОМ РЕЖИМЕ",
+                100.0,
+                0,
+                0,
+                true,
+            );
+            std::thread::sleep(Duration::from_millis(1400));
+            finish_startup_ui(&app);
+            return;
+        }
+    };
+    if !check.available {
+        set_startup("done", "СКАНИРОВАНИЕ ЗАВЕРШЕНО", 100.0, 0, 0, false);
+        std::thread::sleep(Duration::from_millis(450));
+        finish_startup_ui(&app);
+        return;
+    }
+    if !update_install_supported() {
+        set_startup(
+            "done",
+            &format!(
+                "ОБНОВЛЕНИЕ {} НАЙДЕНО. ЗАПУСК ИЗ ИСХОДНИКОВ: АВТОУСТАНОВКА НЕДОСТУПНА",
+                check.latest_version
+            ),
+            100.0,
+            0,
+            0,
+            false,
+        );
+        std::thread::sleep(Duration::from_millis(1100));
+        finish_startup_ui(&app);
+        return;
+    }
+    let asset = match check.asset {
+        Some(a) => a,
+        None => {
+            set_startup(
+                "done",
+                "ДЛЯ ВАШЕЙ СИСТЕМЫ НЕТ ФАЙЛА ОБНОВЛЕНИЯ",
+                100.0,
+                0,
+                0,
+                false,
+            );
+            std::thread::sleep(Duration::from_millis(1100));
+            finish_startup_ui(&app);
+            return;
+        }
+    };
+    let dir = paths::data_dir().join("updates");
+    let version = check.latest_version.clone();
+    set_startup(
+        "downloading",
+        &format!("СКАЧИВАНИЕ ОБНОВЛЕНИЯ {version}"),
+        20.0,
+        0,
+        0,
+        false,
+    );
+    let downloaded = launcher_core::update::download_asset(&asset, &dir, |done, total| {
+        let pct = if total > 0 {
+            20.0 + (done as f32 / total as f32) * 70.0
+        } else {
+            55.0
+        };
+        set_startup(
+            "downloading",
+            &format!("СКАЧИВАНИЕ ОБНОВЛЕНИЯ {version}"),
+            pct,
+            done,
+            total,
+            false,
+        );
+    });
+    let downloaded = match downloaded {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("[startup] обновление не скачано: {e}");
+            startup_soft_fail(&app, "ОШИБКА ЗАГРУЗКИ ОБНОВЛЕНИЯ. АВТОНОМНЫЙ РЕЖИМ");
+            return;
+        }
+    };
+    set_startup("installing", "УСТАНОВКА ОБНОВЛЕНИЯ...", 95.0, 0, 0, false);
+
+    #[cfg(target_os = "linux")]
+    {
+        let appimage = match std::env::var("APPIMAGE") {
+            Ok(v) if !v.trim().is_empty() => v,
+            _ => {
+                startup_soft_fail(&app, "APPIMAGE НЕ НАЙДЕН. АВТОНОМНЫЙ РЕЖИМ");
+                return;
+            }
+        };
+        let script = match launcher_core::update::write_linux_apply_script(
+            &dir,
+            std::process::id(),
+            &downloaded,
+            std::path::Path::new(&appimage),
+        ) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("[startup] скрипт обновления: {e}");
+                startup_soft_fail(&app, "ОШИБКА УСТАНОВКИ ОБНОВЛЕНИЯ. АВТОНОМНЫЙ РЕЖИМ");
+                return;
+            }
+        };
+        if let Err(e) = Command::new("/bin/sh")
+            .arg(&script)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            eprintln!("[startup] запуск скрипта обновления: {e}");
+            startup_soft_fail(&app, "ОШИБКА УСТАНОВКИ ОБНОВЛЕНИЯ. АВТОНОМНЫЙ РЕЖИМ");
+            return;
+        }
+        set_startup("installing", "ПЕРЕЗАПУСК ЛАУНЧЕРА...", 100.0, 0, 0, false);
+        std::thread::sleep(Duration::from_millis(900));
+        app.exit(0);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        if let Err(e) = Command::new(&downloaded)
+            .arg("/S")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000)
+            .spawn()
+        {
+            eprintln!("[startup] запуск установщика: {e}");
+            startup_soft_fail(&app, "ОШИБКА УСТАНОВКИ ОБНОВЛЕНИЯ. АВТОНОМНЫЙ РЕЖИМ");
+            return;
+        }
+        set_startup("installing", "ЗАПУСК УСТАНОВЩИКА...", 100.0, 0, 0, false);
+        std::thread::sleep(Duration::from_millis(1200));
+        app.exit(0);
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        let _ = downloaded;
+        finish_startup_ui(&app);
+    }
+}
+
+/// Вызывается из splash.html: запускает проверку обновлений в фоне.
+#[tauri::command]
+fn startup_begin(app: AppHandle) -> Result<(), String> {
+    if STARTUP_STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
+    set_startup("checking", "ПРОВЕРКА ОБНОВЛЕНИЙ...", 4.0, 0, 0, false);
+    let app_thread = app.clone();
+    std::thread::spawn(move || startup_worker(app_thread));
+    Ok(())
+}
+
+fn setup_splash(app: &tauri::App) {
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    let win = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
+        .title("812GLauncher")
+        .inner_size(460.0, 240.0)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .center()
+        .visible(true)
+        .build();
+    if let Err(e) = win {
+        eprintln!("[splash] окно запуска не создано: {e}");
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.show();
+        }
+    }
+}
+
 /* ------------------------------------------------------------------ обновления лаунчера */
 
 #[derive(Serialize, Clone, Default)]
@@ -1951,6 +2254,8 @@ fn main() {
             overlay_toggle,
             overlay_metrics,
             app_version,
+            startup_begin,
+            startup_status,
             check_update,
             install_update,
             update_progress
@@ -1958,6 +2263,7 @@ fn main() {
         .setup(|app| {
             setup_bundled_assets(app);
             setup_overlay(app);
+            setup_splash(app);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -1966,6 +2272,9 @@ fn main() {
                     use tauri::Manager;
                     if let Some(ov) = window.app_handle().get_webview_window("overlay") {
                         let _ = ov.close();
+                    }
+                    if let Some(sp) = window.app_handle().get_webview_window("splash") {
+                        let _ = sp.close();
                     }
                     window.app_handle().exit(0);
                 }

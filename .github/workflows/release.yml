@@ -98,7 +98,7 @@ jobs:
     needs: [build-linux, build-windows]
     runs-on: ubuntu-22.04
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -110,18 +110,14 @@ jobs:
           path: dist/windows
       - name: Publish to public releases repository
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: 812web-lab/812GLauncher-releases
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASES_REPO: 812web-lab/812GLauncher
         shell: bash
         run: |
           set -euo pipefail
           VERSION="${RAW_VERSION#v}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Некорректная версия: $RAW_VERSION" >&2
-            exit 1
-          fi
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "Не задан секрет RELEASES_TOKEN" >&2
             exit 1
           fi
           APP=$(find dist/linux -type f -name '*.AppImage' | head -1)
