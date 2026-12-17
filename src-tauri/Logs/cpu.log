@@ -1,0 +1,6 @@
+12/15 06:44:37.638  vendor: GenuineIntel
+12/15 06:44:37.638  branding: 13th Gen Intel(R) Core(TM) i7-13650HX
+12/15 06:44:37.638  features: lahf64 cmpxchg16b sse sse2 sse3 ssse3 sse41 sse42 avx avx2 aesni clmul sha rdrand 
+12/15 06:44:37.638  sockets: 1
+12/15 06:44:37.638  cores: 14
+12/15 06:44:37.638  threads: 20

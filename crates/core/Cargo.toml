@@ -1,0 +1,19 @@
+[package]
+name = "launcher-core"
+version = "0.1.0"
+edition = "2021"
+description = "Ядро 812GLauncher: плагины-провайдеры Steam, Epic Games, Battle.net"
+
+[lib]
+name = "launcher_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "glctl"
+path = "src/bin/glctl.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+ureq = { version = "2", default-features = false, features = ["tls"] }

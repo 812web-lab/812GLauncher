@@ -1,0 +1,21 @@
+[package]
+name = "glauncher"
+version = "0.1.0"
+edition = "2021"
+description = "812GLauncher: лёгкий пиксельный игровой лаунчер 812WEB"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+launcher-core = { path = "../crates/core" }
+
+[[bin]]
+name = "812glauncher"
+path = "src/main.rs"
+
+# Отдельный воркспейс: Tauri-оболочка не тянет зависимости ядра при `cargo test` в корне.
+[workspace]

@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>812GLauncher</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Верхняя панель: бренд и горизонтальный список разделов -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text"><span class="brand-812">812</span><span class="brand-name">GLAUNCHER</span></div>
+    </div>
+
+    <nav class="mainnav">
+      <button class="nav-item" data-view="settings"><span class="nav-ico">⚙</span><span>НАСТРОЙКИ</span></button>
+      <button class="nav-item active" data-view="library"><span class="nav-ico">▦</span><span>БИБЛИОТЕКА</span></button>
+      <button class="nav-item" data-view="profile"><span class="nav-ico">●</span><span>ПРОФИЛЬ</span></button>
+    </nav>
+
+    <div class="top-right">
+      <button class="btn btn-small" id="refreshBtn" title="Обновить библиотеку">ОБНОВИТЬ БИБЛИОТЕКУ</button>
+      <span id="syncInfo">--:--</span>
+    </div>
+  </header>
+
+  <!-- БИБЛИОТЕКА: слева список игр и фильтры, справа карточка игры -->
+  <div id="view-library" class="view active">
+    <aside class="sidebar">
+      <div class="side-block">
+        <div class="side-label">БИБЛИОТЕКА</div>
+        <div class="chip-row" id="storeRow"></div>
+      </div>
+      <div class="side-block">
+        <div class="chip-row segmented" id="stateRow"></div>
+      </div>
+      <input id="search" class="pixel-input" placeholder="ПОИСК ИГРЫ..." autocomplete="off" spellcheck="false">
+      <select id="sortSel" class="pixel-input pixel-select sort-select" data-label-prefix="СОРТИРОВКА: " title="Сортировка списка">
+        <option value="default">ПО УМОЛЧАНИЮ</option>
+        <option value="name">ПО НАЗВАНИЮ</option>
+        <option value="playtime">ПО ВРЕМЕНИ В ИГРЕ</option>
+        <option value="size">ПО РАЗМЕРУ</option>
+        <option value="recent">НЕДАВНИЕ</option>
+      </select>
+
+      <div class="gamelist" id="gameList"></div>
+
+      <div class="auth-box">
+        <div class="auth-label">АВТОРИЗОВАНО</div>
+        <div class="auth-logos" id="authLogos"></div>
+      </div>
+    </aside>
+
+    <main class="gamepage" id="gamePage"></main>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div id="view-settings" class="view">
+    <form id="settingsForm" class="settings" autocomplete="off">
+      <div class="settings-head">
+        <div>
+          <div class="panel-title">НАСТРОЙКИ</div>
+          <div class="settings-sub">Магазины и авторизация, совместимость и загрузки, внешний вид, оверлей. Файл: <span id="configPath">config.toml</span></div>
+        </div>
+        <div class="settings-actions">
+          <button type="button" class="btn" id="settingsCancel">НАЗАД</button>
+          <button type="submit" class="btn btn-primary" id="settingsSave">СОХРАНИТЬ</button>
+        </div>
+      </div>
+
+      <div class="settings-tabs" id="settingsTabs">
+        <button type="button" class="chip active" data-set-tab="stores">МАГАЗИНЫ И АВТОРИЗАЦИЯ</button>
+        <button type="button" class="chip" data-set-tab="compat">СОВМЕСТИМОСТЬ И ЗАГРУЗКИ</button>
+        <button type="button" class="chip" data-set-tab="look">ВНЕШНИЙ ВИД</button>
+        <button type="button" class="chip" data-set-tab="overlay">ОВЕРЛЕЙ</button>
+      </div>
+
+      <section class="set-section" data-cat="stores">
+        <div class="set-title"><span class="dot dot-ready">■</span> STEAM</div>
+        <div class="auth-row">
+          <div class="auth-state off" id="steamAuthState">ВХОД НЕ ВЫПОЛНЕН</div>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary" id="steamLoginBtn">ВОЙТИ ЧЕРЕЗ STEAM</button>
+            <button type="button" class="btn" id="steamLogoutBtn" hidden>ВЫЙТИ</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="steam_enabled"><span>ПЛАГИН ВКЛЮЧЁН</span></label>
+        <label class="check"><input type="checkbox" id="steam_silent"><span>НЕ ОТКРЫВАТЬ ОКНО STEAM ПРИ ЗАПУСКЕ ИГР</span></label>
+        <em class="hint-note">Если Steam не запущен, лаунчер поднимает его скрыто (steam -silent) и только потом запускает игру: окно библиотеки Steam не появляется. Если Steam уже открыт, останется как есть. Linux.</em>
+        <div class="field">
+          <span>БИБЛИОТЕКА КУПЛЕННЫХ ИГР</span>
+          <div class="epic-code-row">
+            <button type="button" class="btn btn-primary" id="steamStoreBtn">ПОДТЯНУТЬ БИБЛИОТЕКУ STEAM</button>
+          </div>
+          <em>Откроется окно входа Steam (так же делает Hydra Launcher). После входа лаунчер сам получит список купленных игр через сессию магазина — без ключей Web API.</em>
+        </div>
+        <label class="field">
+          <span>ПАПКИ STEAM ДЛЯ ЛОКАЛЬНОГО СКАНА</span>
+          <textarea class="pixel-input" id="steam_local_roots" rows="2" placeholder="пусто = автопоиск (Linux и Windows)"></textarea>
+          <em>По одному пути на строку. Установленные игры находятся всегда, даже без входа</em>
+        </label>
+        <details class="hint-box">
+          <summary>КАК ЭТО РАБОТАЕТ</summary>
+          <p>Вход через Steam — OpenID 2.0: открывается официальная страница steamcommunity.com в браузере, вы подтверждаете вход, лаунчер получает SteamID64 и ник. По этому входу Valve не отдаёт купленные игры, поэтому список берётся так же, как у Hydra Launcher: окно входа Steam с сессией магазина (cookie) и внутренний вызов магазина GetOwnedGames. Пароль Steam лаунчер не видит и не хранит. Установка и запуск — steam://install/&lt;appid&gt; и steam://run/&lt;appid&gt;. Служебные программы (Proton, рантаймы) в библиотеку не попадают.</p>
+        </details>
+        <em class="sync-note" id="steamSyncNote"></em>
+      </section>
+
+      <section class="set-section" data-cat="stores">
+        <div class="set-title"><span class="dot dot-ready">■</span> EPIC GAMES</div>
+        <div class="auth-row">
+          <div class="auth-state off" id="epicAuthState">ВХОД НЕ ВЫПОЛНЕН</div>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary" id="epicLoginBtn">ВОЙТИ ЧЕРЕЗ EPIC</button>
+            <button type="button" class="btn" id="epicLogoutBtn" hidden>ВЫЙТИ</button>
+          </div>
+        </div>
+        <div class="epic-code" id="epicCodeBox" hidden>
+          <div class="epic-steps">
+            1. В открывшейся вкладке Epic войдите в аккаунт.<br>
+            2. На странице появится ответ с полем <b>authorizationCode</b> — скопируйте его значение (без кавычек).<br>
+            3. Вставьте сюда и нажмите «ЗАВЕРШИТЬ ВХОД»:
+          </div>
+          <div class="epic-code-row">
+            <input class="pixel-input" id="epicCodeInput" placeholder="authorizationCode" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn-primary" id="epicFinishBtn">ЗАВЕРШИТЬ ВХОД</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="epic_enabled"><span>ПЛАГИН ВКЛЮЧЁН</span></label>
+        <details class="hint-box">
+          <summary>ДВИЖОК ЗАГРУЗКИ EPIC GAMES</summary>
+          <p>Перед установкой и запуском лаунчер сам проверяет компьютер и докачивает недостающее: движок загрузки Epic (открытый legendary) скачивается автоматически в папку данных лаунчера, выбирать путь и ставить его вручную не нужно. На Linux дополнительно проверяется выбранный Proton. Proton нужен только на Linux: на Windows игры запускаются нативно, дополнительный слой совместимости не требуется.</p>
+        </details>
+        <details class="hint-box">
+          <summary>КАК ЭТО РАБОТАЕТ</summary>
+          <p>Вход через Epic — OAuth 2.0 (authorization code): открывается страница входа Epic, вы копируете код, бэкенд меняет его на access/refresh-токены и сам обновляет их. Список купленных игр берётся из официальных API Epic (launcher assets + catalog). Пароль Epic лаунчер не видит.</p>
+        </details>
+        <em class="sync-note" id="epicSyncNote"></em>
+      </section>
+
+      <section class="set-section" data-cat="stores">
+        <div class="set-title"><span class="dot dot-ready">■</span> BATTLE.NET</div>
+        <label class="check"><input type="checkbox" id="battlenet_use_proton"><span>ИСПОЛЬЗОВАТЬ PROTON-СОВМЕСТИМОСТЬ ДЛЯ BATTLE.NET</span></label>
+        <em class="hint-note">На Linux включает установку и запуск Battle.net через выбранный Proton: без этого Battle.net на Linux не запустится. На Windows Battle.net и игры работают нативно, переключатель можно не включать. Настройка видна на обеих системах.</em>
+        <div class="auth-row">
+          <div class="auth-state off" id="bnetAuthState">ВХОД НЕ ВЫПОЛНЕН</div>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary" id="bnetLoginBtn">ВОЙТИ ЧЕРЕЗ BATTLE.NET</button>
+            <button type="button" class="btn" id="bnetLogoutBtn" hidden>ВЫЙТИ</button>
+          </div>
+        </div>
+        <div class="field">
+          <span>ЛАУНЧЕР BATTLE.NET (БЕЗ STEAM, ЧЕРЕЗ ВЫБРАННЫЙ PROTON) <span class="only-linux">ТОЛЬКО ДЛЯ LINUX</span></span>
+          <div class="auth-row">
+            <div class="auth-state off" id="bnetLauncherState">ЛАУНЧЕР НЕ УСТАНОВЛЕН</div>
+            <div class="auth-actions">
+              <button type="button" class="btn btn-primary" id="bnetInstallBtn">СКАЧАТЬ И УСТАНОВИТЬ BATTLE.NET</button>
+              <button type="button" class="btn" id="bnetOpenBtn" style="display:none">ОТКРЫТЬ BATTLE.NET</button>
+              <button type="button" class="btn" id="bnetStopBtn" style="display:none">ЗАКРЫТЬ BATTLE.NET</button>
+            </div>
+          </div>
+          <em id="bnetLauncherHint">Скачивается в папку установки игр из раздела ЗАГРУЗКИ (та же, что для Epic; по умолчанию ~/Games/Battle.net) и ставится в отдельный Wine-префикс под выбранным Proton (только для Linux: на Windows всё работает нативно). Нужен только для установки и обновления игр: играть можно кнопкой «ИГРАТЬ БЕЗ BATTLE.NET».</em>
+        </div>
+        <label class="check"><input type="checkbox" id="battlenet_enabled"><span>ПЛАГИН ВКЛЮЧЁН</span></label>
+        <label class="check"><input type="checkbox" id="battlenet_autoclose"><span>ЗАКРЫВАТЬ BATTLE.NET ПОСЛЕ ВЫХОДА ИЗ ИГРЫ</span></label>
+        <em class="hint-note">Proton нужен только пользователям Linux: на Windows Battle.net и игры запускаются нативно, без слоёв совместимости.</em>
+        <em class="hint-note">Для запуска «ИГРАТЬ ЧЕРЕЗ BATTLE.NET»: когда процесс игры завершится, все процессы Battle.net в нашем префиксе закроются (освободит память). Незавершённые загрузки/обновления Battle.net при этом прервутся.</em>
+        <label class="field">
+          <span>ПУТЬ К PRODUCT.DB</span>
+          <input class="pixel-input" id="battlenet_product_db" placeholder="пусто = автопоиск (Windows, Wine, Lutris, Proton)">
+          <em>Обычно C:\ProgramData\Battle.net\Agent\product.db или в prefix Wine</em>
+        </label>
+        <details class="hint-box">
+          <summary>КАК ЭТО РАБОТАЕТ</summary>
+          <p>Вход — в окне на account.battle.net (как у Steam): после входа лаунчер сам запрашивает список купленных игр через веб-сессию аккаунта (account.battle.net/api/games-and-subs). Установленные игры дополнительно читаются из локального product.db.</p>
+          <p><b>Честно:</b> прямого загрузчика TACT/NGDP в лаунчере пока нет: игры Battle.net ставятся и обновляются через установленный нами клиент Battle.net (кнопки «ИГРАТЬ ЧЕРЕЗ BATTLE.NET»/«УСТАНОВИТЬ»), а играть можно и без него кнопкой «ИГРАТЬ БЕЗ BATTLE.NET».</p>
+        </details>
+        <em class="sync-note" id="bnetSyncNote"></em>
+      </section>
+
+      <section class="set-section" data-cat="compat">
+        <div class="set-title"><span class="dot dot-ready">■</span> ЗАГРУЗКИ</div>
+        <label class="field">
+          <span>ОГРАНИЧЕНИЕ СКОРОСТИ ЗАГРУЗКИ, МБ/С (0 = БЕЗ ОГРАНИЧЕНИЯ)</span>
+          <input class="pixel-input" id="downloads_speed" type="number" min="0" step="0.5" placeholder="0">
+          <em>Ограничивает скорость скачивания при установке игр Epic (Linux). 0 = на полной скорости интернета. Скачано, скорость и запись на диск видны в карточке установки.</em>
+        </label>
+        <label class="field">
+          <span>ПАПКА ДЛЯ СКАЧИВАНИЯ ИГР (EPIC GAMES)</span>
+          <div class="row-input">
+            <input class="pixel-input" id="downloads_dir" placeholder="пусто = ~/Games" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn-small" id="downloads_dir_browse">ОБЗОР…</button>
+          </div>
+          <em>Куда legendary устанавливает игры Epic. Steam перед скачиванием сам предлагает выбрать папку, Battle.net качает через свой клиент, поэтому для них настройка не нужна. Пусто = ~/Games. Новый путь применяется при следующей установке (уже начатая докачивается туда, где начата).</em>
+        </label>
+        <em class="sync-note" id="diskFree">СВОБОДНО НА ДИСКЕ: ...</em>
+      </section>
+
+      <section class="set-section" data-cat="look">
+        <div class="set-title"><span class="dot dot-ready">■</span> ОФОРМЛЕНИЕ</div>
+        <label class="field">
+          <span>ЦВЕТ ЛАУНЧЕРА (АКЦЕНТ)</span>
+          <div class="color-row">
+            <span class="swatches" id="ui_swatches">
+              <button type="button" class="swatch" data-color="#2BAD72" style="background:#2BAD72" title="#2BAD72"></button>
+              <button type="button" class="swatch" data-color="#3FA9F5" style="background:#3FA9F5" title="#3FA9F5"></button>
+              <button type="button" class="swatch" data-color="#9B6BFF" style="background:#9B6BFF" title="#9B6BFF"></button>
+              <button type="button" class="swatch" data-color="#FF7A45" style="background:#FF7A45" title="#FF7A45"></button>
+              <button type="button" class="swatch" data-color="#F2C94C" style="background:#F2C94C" title="#F2C94C"></button>
+              <button type="button" class="swatch" data-color="#FF5C8A" style="background:#FF5C8A" title="#FF5C8A"></button>
+              <button type="button" class="swatch" data-color="#2BD7D7" style="background:#2BD7D7" title="#2BD7D7"></button>
+              <button type="button" class="swatch" data-color="#E6E6E6" style="background:#E6E6E6" title="#E6E6E6"></button>
+            </span>
+            <input class="pixel-input color-hex" id="ui_accent" maxlength="7" placeholder="#2BAD72" autocomplete="off" spellcheck="false">
+          </div>
+          <em>Меняет цвет текста, кнопок, линий и сетки. Фон всегда тёмный (#0A0F0A). Превью сразу, закрепляется кнопкой СОХРАНИТЬ. Можно вписать свой цвет в формате #RRGGBB.</em>
+        </label>
+      </section>
+
+      <section class="set-section" data-cat="compat">
+        <div class="set-title"><span class="dot dot-ready">■</span> PROTON (ИЗ STEAM) <span class="only-linux">ТОЛЬКО ДЛЯ LINUX</span></div>
+        <em class="hint-note">Proton нужен только пользователям Linux: на Windows игры запускаются нативно, и этот раздел можно не настраивать. Proton это слой совместимости для запуска Windows-игр в Linux.</em>
+        <label class="check"><input type="checkbox" id="proton_enabled"><span>ИСПОЛЬЗОВАТЬ PROTON ДЛЯ ЗАПУСКА (ТОЛЬКО LINUX)</span></label>
+        <label class="field">
+          <span>СБОРКА PROTON</span>
+          <select class="pixel-input pixel-select" id="proton_tool"></select>
+          <em>Список берётся из установленного Steam: steamapps/common/Proton* и compatibilitytools.d (GE-Proton и другие). Выбранный Proton применяется при запуске игр Epic (legendary launch --wine). Steam-игры запускаются через клиент Steam и используют его собственные настройки Proton. Напоминание: Proton нужен только на Linux, на Windows игры работают нативно.</em>
+        </label>
+        <details class="hint-box">
+          <summary>КАК ЭТО РАБОТАЕТ</summary>
+          <p>Плагин Proton ищет установленные сборки в папках Steam: встроенные Proton (включая Experimental и Beta) и пользовательские из compatibilitytools.d. У выбранной сборки берётся wine (files/bin/wine64 или dist/bin/wine) и передаётся Legendary при запуске игры Epic. Если список пуст, значит в Steam не установлено ни одной версии Proton. На Windows этот плагин не нужен: игры запускаются нативно.</p>
+        </details>
+      </section>
+
+      <section class="set-section" data-cat="overlay">
+        <div class="set-title"><span class="dot dot-ready">■</span> ВНУТРИИГРОВОЙ ОВЕРЛЕЙ</div>
+        <label class="check"><input type="checkbox" id="ov_enabled"><span>ПЛАГИН ОВЕРЛЕЯ ВКЛЮЧЁН</span></label>
+        <label class="check"><input type="checkbox" id="ov_visible"><span>ПОКАЗЫВАТЬ ОВЕРЛЕЙ В ИГРЕ</span></label>
+        <div class="ov-hotkey">БЫСТРО ПОКАЗАТЬ / СКРЫТЬ: <b>SHIFT + NUM 8</b>
+          <span class="ov-hotkey-note">глобальная горячая клавиша KDE (работает поверх игры; переназначить можно в «Системных параметрах → Сочетания клавиш → 812GLauncher»)</span>
+        </div>
+        <div class="ov-grid">
+          <div class="ov-block">
+            <div class="ov-sub">ПОЛОЖЕНИЕ НА ЭКРАНЕ</div>
+            <div class="ov-pos-grid" id="ovPosGrid">
+              <button type="button" class="btn btn-small ov-pos-btn" data-ov-pos="top-left">СВЕРХУ СЛЕВА</button>
+              <button type="button" class="btn btn-small ov-pos-btn" data-ov-pos="top-right">СВЕРХУ СПРАВА</button>
+              <button type="button" class="btn btn-small ov-pos-btn" data-ov-pos="bottom-left">СНИЗУ СЛЕВА</button>
+              <button type="button" class="btn btn-small ov-pos-btn" data-ov-pos="bottom-right">СНИЗУ СПРАВА</button>
+            </div>
+          </div>
+          <div class="ov-block">
+            <div class="ov-sub">ОРИЕНТАЦИЯ СТАТИСТИКИ</div>
+            <div class="chip-row" id="ovOrientation">
+              <button type="button" class="chip" data-ov-orient="horizontal">ГОРИЗОНТАЛЬНО</button>
+              <button type="button" class="chip" data-ov-orient="vertical">ВЕРТИКАЛЬНО</button>
+            </div>
+          </div>
+        </div>
+        <div class="ov-sub">СЧЁТЧИКИ: ГАЛОЧКА — ПОКАЗЫВАТЬ, СТРЕЛКИ — ПОРЯДОК</div>
+        <div class="ov-metrics" id="ovMetrics"></div>
+        <div class="ov-sub">ПРЕДПРОСМОТР (ЖИВЫЕ ДАННЫЕ)</div>
+        <div class="ov-preview-screen">
+          <div class="ovp-root pos-top-left horizontal" id="ovPreview">
+            <div class="ovp-chips" id="ovPreviewChips"></div>
+          </div>
+        </div>
+        <em class="hint-note">Оверлей — отдельное прозрачное окно поверх игры, клики проходят сквозь него. ЦП — средняя загрузка всех ядер, ТЕМП ЦП — средняя температура всех ядер процессора (датчики Core из sysfs, Package/Tctl запасной вариант), ОЗУ — занято/всего, ГП и VRAM — через nvidia-smi (или sysfs AMD), ТЕМП ГП — температура видеокарты. На Linux FPS берётся из лога MangoHud (библиотеки уже встроены), на Windows — через встроенный PresentMon (запускается автоматически при старте игры из лаунчера). Настройки применяются кнопкой СОХРАНИТЬ.</em>
+      </section>
+    </form>
+  </div>
+
+  <!-- ПРОФИЛЬ -->
+  <div id="view-profile" class="view">
+    <div class="profile">
+      <div class="panel-title">ПРОФИЛЬ</div>
+      <div id="profileContent"></div>
+    </div>
+  </div>
+
+  <footer class="statusbar">
+    <span id="statusText">ГОТОВО</span>
+    <span id="errorsText"></span>
+    <div class="statusbar-right">
+      <button type="button" class="status-link" id="aboutSystemBtn" title="Информация о компьютере, системе и железе">О МОЕЙ СИСТЕМЕ</button>
+      <button type="button" class="status-link" id="aboutLauncherBtn" title="Зачем нужен лаунчер и как он устроен">О ЛАУНЧЕРЕ</button>
+      <span class="statusbar-brand">812WEB</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Модальное окно: о моей системе -->
+  <div id="sysModal" class="modal-overlay" hidden>
+    <div class="modal sys-modal" role="dialog" aria-modal="true" aria-labelledby="sysTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="sysTitle">О МОЕЙ СИСТЕМЕ</div>
+        <button type="button" class="modal-x" data-close="sysModal" aria-label="Закрыть">X</button>
+      </div>
+      <div class="modal-sub">Операционная система, окружение и железо этого компьютера. Данные читаются локально и никуда не отправляются.</div>
+      <div id="sysInfoBody" class="sys-table"><div class="sys-loading">СБОР ДАННЫХ...</div></div>
+      <div class="modal-actions">
+        <button class="btn" id="sysRefreshBtn" type="button">ОБНОВИТЬ</button>
+        <button class="btn" id="sysCopyBtn" type="button">СКОПИРОВАТЬ</button>
+        <button class="btn" id="sysCloseBtn" type="button">ЗАКРЫТЬ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: о лаунчере (вопросы слева, ответ справа) -->
+  <div id="aboutModal" class="modal-overlay" hidden>
+    <div class="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="aboutTitle">О ЛАУНЧЕРЕ</div>
+        <button type="button" class="modal-x" data-close="aboutModal" aria-label="Закрыть">X</button>
+      </div>
+      <div class="modal-sub">812GLauncher: зачем он нужен, как устроен и что умеет. Выберите вопрос слева, ответ появится справа.</div>
+      <div class="about-layout">
+        <nav id="aboutTabs" class="about-tabs" role="tablist" aria-orientation="vertical"></nav>
+        <div id="aboutPanel" class="about-panel" role="tabpanel" tabindex="0"></div>
+      </div>
+    </div>
+  </div>
+    <!-- Модальное окно: дополнительные компоненты установки Epic (selective downloads) -->
+    <div id="compModal" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="compTitle">
+        <div class="modal-title" id="compTitle">КОМПОНЕНТЫ УСТАНОВКИ</div>
+        <div class="modal-sub" id="compSub"></div>
+        <div id="compList" class="comp-list"></div>
+        <div class="modal-actions">
+          <button class="btn-play" id="compConfirm" type="button">УСТАНОВИТЬ</button>
+          <button class="btn" id="compCancel" type="button">ОТМЕНА</button>
+        </div>
+      </div>
+    </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

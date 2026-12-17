@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "812GLauncher",
+  "version": "0.1.0",
+  "identifier": "com.812web.glauncher",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "812GLauncher",
+        "width": 1160,
+        "height": 740,
+        "minWidth": 900,
+        "minHeight": 580,
+        "resizable": true,
+        "center": true,
+        "decorations": true,
+        "transparent": false
+      }
+    ],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "resources/bin/legendary-linux-x64": "bin/legendary-linux-x64",
+      "resources/bin/legendary-windows-x64.exe": "bin/legendary-windows-x64.exe",
+      "resources/mangohud/x86_64/libMangoHud.so": "mangohud/x86_64/libMangoHud.so",
+      "resources/mangohud/x86/libMangoHud.so": "mangohud/x86/libMangoHud.so",
+      "resources/mangohud/LICENSE": "mangohud/LICENSE",
+      "resources/bin/PresentMon.exe": "bin/PresentMon.exe",
+      "resources/presentmon/LICENSE": "presentmon/LICENSE"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller",
+        "silent": true
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+/* Внутриигровой оверлей 812GLauncher: прозрачное полноэкранное окно, клики проходят сквозь. */
+:root { --ov-accent: #2BAD72; --ov-bg: rgba(10, 15, 10, 0.82); --ov-text: #EAF6EE; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: transparent !important; overflow: hidden;
+  pointer-events: none; user-select: none;
+  font-family: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", "Liberation Mono", monospace;
+}
+.ov-root {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  display: flex; padding: 20px; pointer-events: none;
+}
+.ov-root.pos-top-left { justify-content: flex-start; align-items: flex-start; }
+.ov-root.pos-top-right { justify-content: flex-end; align-items: flex-start; }
+.ov-root.pos-bottom-left { justify-content: flex-start; align-items: flex-end; }
+.ov-root.pos-bottom-right { justify-content: flex-end; align-items: flex-end; }
+.ov-chips { display: flex; gap: 8px; }
+.ov-root.horizontal .ov-chips { flex-direction: row; align-items: center; }
+.ov-root.vertical .ov-chips { flex-direction: column; align-items: stretch; gap: 6px; }
+.ov-chip {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  padding: 6px 11px; background: var(--ov-bg);
+  border: 2px solid var(--ov-accent); border-radius: 0;
+  color: var(--ov-text); font-size: 12px; letter-spacing: 0.05em;
+  white-space: nowrap; line-height: 1.1;
+}
+.ov-root.vertical .ov-chip { justify-content: space-between; min-width: 170px; }
+.ov-k { color: var(--ov-accent); font-size: 10px; letter-spacing: 0.12em; }
+.ov-v { color: #FFFFFF; font-weight: 700; font-variant-numeric: tabular-nums; }

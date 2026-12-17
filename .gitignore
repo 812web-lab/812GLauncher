@@ -1,0 +1,7 @@
+/target
+/crates/core/target
+/src-tauri/target
+/src-tauri/gen
+**/*.rs.bk
+*.pdb
+.DS_Store
