@@ -99,6 +99,14 @@
           return { description: 'Демо-описание игры: коротко о том, о чём игра.', release_date: '19 апр. 2011', developers: 'Valve', publishers: 'Valve', genres: 'Экшены, Головоломки', protondb: 'platinum' };
         }
         return { description: '', release_date: '', developers: '', publishers: '', genres: '', protondb: '' };
+      case 'app_version':
+        return '0.1.0';
+      case 'check_update':
+        return { current_version: '0.1.0', latest_version: '0.1.2', available: true, notes: 'Демо-обновление: улучшения оверлея и исправления.', pub_date: '2026-12-17', asset: { name: '812GLauncher_0.1.2_amd64.AppImage', url: 'https://example.com/demo.AppImage', sha256: 'demo' } };
+      case 'install_update':
+        return 'ДЕМО-РЕЖИМ: ОБНОВЛЕНИЕ УСТАНОВЛЕНО';
+      case 'update_progress':
+        return { active: false, percent: 100, downloaded_mb: 0, total_mb: 0, message: 'ГОТОВО' };
       case 'disk_free':
         return 512 * 1024 * 1024 * 1024;
       case 'overlay_metrics':
@@ -267,6 +275,8 @@
     systemInfo: null,
     bnetPolling: null,
     settingsTab: 'stores',
+    update: null,
+    updatePolling: null,
     components: {},
     compChoice: {},
     compLangChoice: {},
@@ -2137,6 +2147,120 @@
   document.addEventListener('click', () => closeAllMenus(null));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllMenus(null); });
 
+  /* ------------------------------------------------------------------ обновления лаунчера */
+  function renderUpdate(check) {
+    state.update = check;
+    const st = $('updateState');
+    const box = $('updateBox');
+    if (!st || !box) return;
+    if (!check) {
+      box.hidden = true;
+      return;
+    }
+    st.textContent = 'ТЕКУЩАЯ ВЕРСИЯ: ' + check.current_version;
+    st.className = 'auth-state ' + (check.available ? 'on' : 'off');
+    if (!check.available) {
+      st.textContent += ' · ПОСЛЕДНЯЯ ВЕРСИЯ';
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    $('updateTitle').textContent = 'ДОСТУПНО ОБНОВЛЕНИЕ: ' + check.latest_version;
+    const notes = [];
+    if (check.pub_date) notes.push('ДАТА: ' + check.pub_date);
+    notes.push(check.notes || 'ИСПРАВЛЕНИЯ И УЛУЧШЕНИЯ.');
+    $('updateNotes').textContent = notes.join('\n');
+    const btn = $('updateInstallBtn');
+    if (check.asset) {
+      btn.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'СКАЧАТЬ И УСТАНОВИТЬ';
+      $('updateProgressText').textContent = '';
+    } else {
+      btn.hidden = true;
+      $('updateProgressBox').hidden = true;
+      $('updateProgressText').textContent = 'ДЛЯ ВАШЕЙ СИСТЕМЫ В ЭТОМ РЕЛИЗЕ НЕТ ФАЙЛА ОБНОВЛЕНИЯ';
+    }
+  }
+
+  async function checkForUpdates(silent) {
+    const btn = $('updateCheckBtn');
+    const st = $('updateState');
+    if (!silent && btn) { btn.disabled = true; btn.textContent = 'ПРОВЕРКА...'; }
+    try {
+      const res = await invoke('check_update');
+      renderUpdate(res);
+      if (!silent) {
+        showToast(res.available ? 'ДОСТУПНО ОБНОВЛЕНИЕ: ' + res.latest_version : 'УСТАНОВЛЕНА ПОСЛЕДНЯЯ ВЕРСИЯ', 3500);
+      } else if (res.available) {
+        showToast('ДОСТУПНО ОБНОВЛЕНИЕ ЛАУНЧЕРА: ' + res.latest_version, 5000);
+      }
+    } catch (e) {
+      if (!silent && st) {
+        st.className = 'auth-state off';
+        st.textContent = 'НЕ УДАЛОСЬ ПРОВЕРИТЬ ОБНОВЛЕНИЯ';
+        showToast('НЕ УДАЛОСЬ ПРОВЕРИТЬ ОБНОВЛЕНИЯ: ' + String(e), 6000);
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'ПРОВЕРИТЬ ОБНОВЛЕНИЯ'; }
+    }
+  }
+
+  async function pollUpdateProgress() {
+    try {
+      const p = await invoke('update_progress');
+      if (!p) return;
+      const box = $('updateProgressBox');
+      if (box) box.hidden = false;
+      const bar = $('updateBar');
+      if (bar) bar.style.width = Math.max(0, Math.min(100, p.percent || 0)) + '%';
+      let text = p.message || 'ПОДГОТОВКА...';
+      if (p.total_mb > 0) text += ' · ' + p.downloaded_mb.toFixed(1) + ' / ' + p.total_mb.toFixed(1) + ' МБ';
+      const pt = $('updateProgressText');
+      if (pt) pt.textContent = text;
+    } catch (e) { /* прогресс не критичен */ }
+  }
+
+  async function installUpdateClick() {
+    if (!state.update || !state.update.asset) return;
+    if (!confirm('СКАЧАТЬ И УСТАНОВИТЬ ОБНОВЛЕНИЕ ' + state.update.latest_version + '? ЛАУНЧЕР ПЕРЕЗАПУСТИТСЯ.')) return;
+    const btn = $('updateInstallBtn');
+    btn.disabled = true;
+    btn.textContent = 'ЗАГРУЗКА...';
+    $('updateProgressBox').hidden = false;
+    $('updateBar').style.width = '0%';
+    $('updateProgressText').textContent = 'ПОДГОТОВКА...';
+    clearInterval(state.updatePolling);
+    state.updatePolling = setInterval(pollUpdateProgress, 350);
+    try {
+      const msg = await invoke('install_update');
+      clearInterval(state.updatePolling);
+      state.updatePolling = null;
+      showToast(msg, 6000);
+      setStatus(msg);
+    } catch (e) {
+      clearInterval(state.updatePolling);
+      state.updatePolling = null;
+      btn.disabled = false;
+      btn.textContent = 'СКАЧАТЬ И УСТАНОВИТЬ';
+      $('updateProgressText').textContent = 'ОШИБКА: ' + String(e);
+      showToast('ОШИБКА ОБНОВЛЕНИЯ: ' + String(e), 7000);
+    }
+  }
+
+  async function initUpdates() {
+    const btn = $('updateCheckBtn');
+    if (btn) btn.addEventListener('click', () => checkForUpdates(false));
+    const inst = $('updateInstallBtn');
+    if (inst) inst.addEventListener('click', installUpdateClick);
+    try {
+      const ver = await invoke('app_version');
+      const st = $('updateState');
+      if (st) st.textContent = 'ТЕКУЩАЯ ВЕРСИЯ: ' + ver;
+    } catch (e) { /* версию покажем после проверки */ }
+    setTimeout(() => checkForUpdates(true), 1200);
+  }
+
   async function init() {
     state.favorites = loadFavs();
     try { state.sortMode = localStorage.getItem('812gl-sort') || 'default'; } catch (e) { state.sortMode = 'default'; }
@@ -2155,6 +2279,7 @@
     fillSettings();
     await refresh();
     pollInstallStates();
+    initUpdates();
   }
 
   init();

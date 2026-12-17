@@ -4,7 +4,7 @@
 
 ```bash
 cd /home/mym812/812WEB/812GLauncher
-cargo test -p launcher-core          # 73 теста: config, vdf, protobuf, auth, steam_store, providers, proton, sysinfo,
+cargo test -p launcher-core          # 78 тестов: config, vdf, protobuf, auth, steam_store, providers, proton, sysinfo,
                                      # battlenet_launcher, installs (парсер + spawn), components, requirements,
                                      # playtime, profiles, registry
 ```

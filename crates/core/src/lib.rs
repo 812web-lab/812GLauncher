@@ -23,6 +23,7 @@ pub mod providers;
 pub mod registry;
 pub mod requirements;
 pub mod sysinfo;
+pub mod update;
 pub mod vdf;
 
 pub use config::Config;

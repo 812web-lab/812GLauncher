@@ -2,7 +2,7 @@
 
 ## Актуальное состояние на 15.12.2026 (после всей серии правок)
 
-Документация актуализирована по факту кода (`cargo test -p launcher-core`: **73 теста**, `cargo build` оболочки и
+Документация актуализирована по факту кода (`cargo test -p launcher-core`: **78 тестов**, `cargo build` оболочки и
 `node --check ui/app.js` проходят). Ниже журнал по итерациям, от старых к новым; описание модулей — в
 [docs/modules/](modules/README.md).
 
@@ -628,3 +628,17 @@ Steam/Epic в карточке; Proton из Steam для Epic; самоучёт 
 - Имя выбрал Мирослав: 812GLauncher.
 - Стек утверждён: Tauri 2 + Rust; Epic через Legendary.
 - Правило проекта: ядро не трогаем, всё новое отдельными плагинами.
+
+- Автообновления и GitHub 17.12.2026:
+  - создан приватный репозиторий исходников `812web-lab/812GLauncher` (ветка `main`, первый коммит `4a0aba2`), код закрыт;
+  - создан публичный репозиторий релизов `812web-lab/812GLauncher-releases` (README + только будущие AppImage, exe, latest.json);
+  - ядро: новый модуль `crates/core/src/update.rs` (`check_update`, `is_newer`, `select_asset`, `download_asset`,
+    `sha256_hex`, `linux_apply_script`, `write_linux_apply_script`), зависимость `sha2 0.10`, 5 новых тестов, всего 78;
+  - оболочка: команды `app_version`, `check_update`, `install_update`, `update_progress`; `install_update` на Linux требует
+    `APPIMAGE`, подменяет AppImage через `apply-update.sh` и перезапускает лаунчер, на Windows запускает установщик с `/S`;
+  - UI: вкладка «ОБНОВЛЕНИЯ» с проверкой, заметками, прогрессом, установкой; тихая проверка при старте; демо-данные в `MOCK`;
+  - `bundle.active` включён (`true`), добавлен `.github/workflows/release.yml`: сборка AppImage (Ubuntu 22.04) и NSIS exe
+    (Windows) по тегу `vX.Y.Z` или вручную, публикация в публичный репозиторий релизов через секрет `RELEASES_TOKEN`
+    (секрет создан в приватном репозитории, в лаунчер не вшивается);
+  - обновлены `README.md`, `docs/modules/core-update.md`, `docs/modules/tauri-main.md`, `docs/modules/ui.md`;
+  - реальная сборка/публикация первого релиза через Actions ещё не запускалась, Windows-компиляция проверена кросс-проверкой.

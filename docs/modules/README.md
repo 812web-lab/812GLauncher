@@ -36,3 +36,4 @@
 | [ui.md](ui.md) | Интерфейс: экраны, состояние, демо-режим, модалки (установка, о системе, о лаунчере) | `ui/index.html`, `ui/app.js`, `ui/styles.css` |
 | [data-files.md](data-files.md) | Все файлы на диске: что где лежит и кто пишет | `~/.config/812glauncher`, `~/.config/legendary`, `~/Games` |
 | [testing.md](testing.md) | Как проверять: тесты ядра, демо-UI, живые проверки | — |
+- [core-update.md](core-update.md): автообновление (манифест latest.json, скачивание, SHA-256, скрипт подмены AppImage).

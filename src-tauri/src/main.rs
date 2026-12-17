@@ -886,6 +886,144 @@ struct OverlayPoll {
 }
 
 /// Опрос оверлеем: настройки + свежие метрики + цвет акцента лаунчера.
+/* ------------------------------------------------------------------ обновления лаунчера */
+
+#[derive(Serialize, Clone, Default)]
+struct UpdateProgress {
+    active: bool,
+    percent: f32,
+    downloaded_mb: f64,
+    total_mb: f64,
+    message: String,
+}
+
+static UPDATE_PROGRESS: std::sync::Mutex<Option<UpdateProgress>> = std::sync::Mutex::new(None);
+
+fn set_update_progress(active: bool, downloaded: u64, total: u64, message: &str) {
+    let mut guard = UPDATE_PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = Some(UpdateProgress {
+        active,
+        percent: if total > 0 { (downloaded as f32 / total as f32 * 100.0).clamp(0.0, 100.0) } else { 0.0 },
+        downloaded_mb: downloaded as f64 / (1024.0 * 1024.0),
+        total_mb: total as f64 / (1024.0 * 1024.0),
+        message: message.to_string(),
+    });
+}
+
+/// Версия приложения из package info (для отображения в настройках).
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+/// Проверка обновлений через публичный репозиторий релизов (манифест latest.json).
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<launcher_core::update::UpdateCheck, String> {
+    let current = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        launcher_core::update::check_update(
+            &current,
+            launcher_core::update::current_platform(),
+            &UreqClient,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+/// Скачать обновление, проверить SHA-256 и установить.
+/// Linux: подменить AppImage и перезапустить лаунчер. Windows: запустить тихий установщик NSIS.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<String, String> {
+    set_update_progress(false, 0, 0, "");
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        let current = app.package_info().version.to_string();
+        let check = launcher_core::update::check_update(
+            &current,
+            launcher_core::update::current_platform(),
+            &UreqClient,
+        )
+        .map_err(|e| e.to_string())?;
+        if !check.available {
+            return Err("УСТАНОВЛЕНА ПОСЛЕДНЯЯ ВЕРСИЯ".to_string());
+        }
+        let asset = check
+            .asset
+            .ok_or_else(|| "В РЕЛИЗЕ НЕТ ФАЙЛА ДЛЯ ВАШЕЙ ОС".to_string())?;
+
+        #[cfg(target_os = "linux")]
+        let appimage = std::env::var("APPIMAGE")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .ok_or_else(|| {
+                "АВТОУСТАНОВКА ДОСТУПНА ТОЛЬКО ДЛЯ APPIMAGE (лаунчер запущен из исходников)"
+                    .to_string()
+            })?;
+
+        let dir = paths::data_dir().join("updates");
+        set_update_progress(true, 0, 0, "СКАЧИВАНИЕ ОБНОВЛЕНИЯ...");
+        let downloaded = launcher_core::update::download_asset(&asset, &dir, |done, total| {
+            set_update_progress(true, done, total, "СКАЧИВАНИЕ ОБНОВЛЕНИЯ...");
+        })
+        .map_err(|e| {
+            set_update_progress(false, 0, 0, "ОШИБКА ОБНОВЛЕНИЯ");
+            e.to_string()
+        })?;
+
+        set_update_progress(true, 1, 1, "ПОДГОТОВКА К УСТАНОВКЕ...");
+
+        #[cfg(target_os = "linux")]
+        {
+            let script = launcher_core::update::write_linux_apply_script(
+                &dir,
+                std::process::id(),
+                &downloaded,
+                std::path::Path::new(&appimage),
+            )
+            .map_err(|e| e.to_string())?;
+            Command::new("/bin/sh")
+                .arg(&script)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("скрипт обновления: {e}"))?;
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            Command::new(&downloaded)
+                .arg("/S")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("установщик обновления: {e}"))?;
+        }
+
+        set_update_progress(true, 1, 1, "ПЕРЕЗАПУСК ЛАУНЧЕРА...");
+        let app_exit = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            app_exit.exit(0);
+        });
+        Ok("ОБНОВЛЕНИЕ УСТАНОВЛЕНО. ЛАУНЧЕР ПЕРЕЗАПУСКАЕТСЯ.".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Опрос прогресса скачивания обновления из UI.
+#[tauri::command]
+fn update_progress() -> UpdateProgress {
+    UPDATE_PROGRESS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 async fn overlay_poll() -> Result<OverlayPoll, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -1811,7 +1949,11 @@ fn main() {
             disk_free,
             overlay_poll,
             overlay_toggle,
-            overlay_metrics
+            overlay_metrics,
+            app_version,
+            check_update,
+            install_update,
+            update_progress
         ])
         .setup(|app| {
             setup_bundled_assets(app);

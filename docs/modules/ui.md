@@ -178,3 +178,14 @@ CSS-переменные цветов/линий, классы `.nav-item`, `.st
 Во всех местах интерфейса, где упоминается Proton (заголовок раздела PROTON, блок лаунчера Battle.net, подписи чекбокса и
 списка сборок, подсказки Epic/Battle.net/Proton, ответы вкладок «О лаунчере»), добавлена пометка, что Proton нужен только
 пользователям Linux; на Windows игры запускаются нативно. Бейдж: `.only-linux` (рамка 1px, мелкий шрифт, серый акцент).
+
+## Вкладка «ОБНОВЛЕНИЯ»
+- В `#settingsTabs` добавлена кнопка `data-set-tab="updates"` с подписью «ОБНОВЛЕНИЯ», секция `data-cat="updates"`.
+- Элементы: `#updateState` (текущая версия / статус), `#updateCheckBtn` («ПРОВЕРИТЬ ОБНОВЛЕНИЯ»), `#updateBox`,
+  `#updateTitle`, `#updateNotes`, `#updateProgressBox`/`#updateBar` (классы `.progress`/`.progress-fill`),
+  `#updateProgressText`, `#updateInstallBtn`.
+- `initUpdates()` вызывается из `init()`: получает `app_version`, вешает обработчики, через 1.2 с делает тихую проверку
+  (`checkForUpdates(true)`), при наличии обновления показывает тост. При ошибке тихой проверки ничего не ломается.
+- `installUpdateClick()`: подтверждение через `confirm`, опрос `update_progress` каждые 350 мс, `invoke('install_update')`,
+  тост и статус; ошибки показываются в `#updateProgressText` и тостом.
+- В демо-режиме (`MOCK`) есть `app_version`, `check_update` (доступно демо-обновление 0.1.2), `install_update`, `update_progress`.

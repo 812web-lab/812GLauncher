@@ -1,7 +1,7 @@
 # Оболочка Tauri: src-tauri/src/main.rs
 
 `tauri.conf.json`: productName `812GLauncher`, identifier `com.812web.glauncher`, `frontendDist: ../ui`,
-окно `main` 1160x740 (min 900x580), `withGlobalTauri: true`, `bundle.active: false` (только запуск из исходников).
+окно `main` 1160x740 (min 900x580), `withGlobalTauri: true`, `bundle.active: true` (AppImage и NSIS exe собираются в GitHub Actions).
 `run.sh` → `cargo tauri dev` в `src-tauri`. Зависимости: `tauri 2`, `serde`, `serde_json`, `launcher-core` (path).
 
 ## Оверлей (плагин)
@@ -126,3 +126,11 @@
 
 Новая команда: `#[tauri::command] async fn ...`, добавить в `generate_handler![...]`, в UI вызвать `invoke("имя", {...})`.
 Ядро не импортирует Tauri — вся оркестрация здесь.
+
+## Автообновление (команды оболочки)
+- `app_version(app) -> String`: версия из `app.package_info().version`.
+- `check_update(app) -> UpdateCheck`: `launcher_core::update::check_update` в `spawn_blocking` с текущей версией и `current_platform()`.
+- `install_update(app) -> String`: проверка, скачивание в `data_dir/updates` (`download_asset`), на Linux проверка `APPIMAGE`,
+  `write_linux_apply_script` + `/bin/sh`, на Windows запуск exe с `/S`, затем `app.exit(0)` через 1.5 с.
+- `update_progress() -> UpdateProgress { active, percent, downloaded_mb, total_mb, message }` из статического `UPDATE_PROGRESS`.
+- В `generate_handler!` добавлены `app_version`, `check_update`, `install_update`, `update_progress`.

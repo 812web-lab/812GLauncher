@@ -480,3 +480,6 @@ textarea.pixel-input { resize: vertical; line-height: 1.5; }
 .ovp-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 7px; background: rgba(10, 15, 10, 0.85); border: 2px solid var(--fg); color: #fff; font-size: 10px; white-space: nowrap; }
 .ovp-k { color: var(--fg); font-size: 9px; letter-spacing: 0.1em; }
 .ovp-v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.update-title { font-size: 13px; letter-spacing: 0.12em; margin: 12px 0 8px; color: var(--fg); }
+.update-notes { white-space: pre-line; font-size: 11px; line-height: 1.55; color: var(--fg-dim); margin-bottom: 10px; }
+.update-status { font-size: 10px; letter-spacing: 0.1em; color: var(--fg-dim); margin: 6px 0 10px; min-height: 14px; }

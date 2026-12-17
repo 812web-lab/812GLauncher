@@ -5,3 +5,4 @@
 **/*.rs.bk
 *.pdb
 .DS_Store
+src-tauri/tauri.release.conf.json

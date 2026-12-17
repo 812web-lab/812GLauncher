@@ -31,7 +31,7 @@ cd /home/mym812/812WEB/812GLauncher
 ## Сборка и тесты
 
 ```bash
-cargo test -p launcher-core              # 73 теста ядра
+cargo test -p launcher-core              # 78 тестов ядра
 cargo build -p launcher-core             # ядро
 cargo build -p launcher-core --bin glctl # CLI-утилита: target/debug/glctl
 cd src-tauri && cargo build              # оболочка Tauri: src-tauri/target/debug/812glauncher

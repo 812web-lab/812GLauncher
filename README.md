@@ -13,7 +13,7 @@ cd /home/mym812/812WEB/812GLauncher
 pkill -x 812glauncher        # остановить
 ```
 
-Проверки: `cargo test -p launcher-core` (73 теста), `node --check ui/app.js`, `cd src-tauri && cargo build`.
+Проверки: `cargo test -p launcher-core` (78 тестов), `node --check ui/app.js`, `cd src-tauri && cargo build`.
 Демо-интерфейс без Tauri: открыть `ui/index.html` в браузере (работает на встроенных демо-данных).
 Подробности: [docs/modules/00-build-and-run.md](docs/modules/00-build-and-run.md), [docs/modules/testing.md](docs/modules/testing.md).
 
@@ -113,3 +113,17 @@ ui/ (HTML/CSS/JS) ──invoke──▶ src-tauri/src/main.rs ──▶ crates/c
 - Ядро не трогать без необходимости: новые возможности — отдельными модулями/плагинами с изолированными интерфейсами.
 - После своих проверок закрывать запущенные приложения (лаунчер, `cargo-tauri`, тестовые `legendary`).
 - Состояние и решения фиксировать в `docs/STATUS.md` и `docs/modules/`.
+
+## Автообновления
+
+- Исходный код: приватный репозиторий `812web-lab/812GLauncher`.
+- Готовые сборки: публичный репозиторий `812web-lab/812GLauncher-releases` (только AppImage, exe и `latest.json`).
+- В настройках вкладка «ОБНОВЛЕНИЯ»: проверка, описание версии, скачивание с прогрессом, установка.
+- Linux: лаунчер подменяет свой AppImage через скрипт `data_dir/updates/apply-update.sh` и перезапускается.
+  Автоустановка работает только у сборки AppImage (в dev-режиме из исходников кнопка вернёт ошибку).
+- Windows: запускается тихий установщик NSIS (`/S`), затем лаунчер закрывается.
+- Манифест: `https://github.com/812web-lab/812GLauncher-releases/releases/latest/download/latest.json`,
+  SHA-256 проверяется после скачивания.
+- Релиз запускается тегом `vX.Y.Z` в приватном репозитории или вручную через GitHub Actions `Release`;
+  workflow `.github/workflows/release.yml` собирает AppImage на Ubuntu 22.04 и exe на Windows, публикует в
+  публичный репозиторий релизов (секрет `RELEASES_TOKEN`).

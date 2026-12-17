@@ -63,7 +63,7 @@
       <div class="settings-head">
         <div>
           <div class="panel-title">НАСТРОЙКИ</div>
-          <div class="settings-sub">Магазины и авторизация, совместимость и загрузки, внешний вид, оверлей. Файл: <span id="configPath">config.toml</span></div>
+          <div class="settings-sub">Магазины и авторизация, совместимость и загрузки, внешний вид, оверлей, обновления. Файл: <span id="configPath">config.toml</span></div>
         </div>
         <div class="settings-actions">
           <button type="button" class="btn" id="settingsCancel">НАЗАД</button>
@@ -76,6 +76,7 @@
         <button type="button" class="chip" data-set-tab="compat">СОВМЕСТИМОСТЬ И ЗАГРУЗКИ</button>
         <button type="button" class="chip" data-set-tab="look">ВНЕШНИЙ ВИД</button>
         <button type="button" class="chip" data-set-tab="overlay">ОВЕРЛЕЙ</button>
+        <button type="button" class="chip" data-set-tab="updates">ОБНОВЛЕНИЯ</button>
       </div>
 
       <section class="set-section" data-cat="stores">
@@ -270,6 +271,26 @@
         </div>
         <em class="hint-note">Оверлей — отдельное прозрачное окно поверх игры, клики проходят сквозь него. ЦП — средняя загрузка всех ядер, ТЕМП ЦП — средняя температура всех ядер процессора (датчики Core из sysfs, Package/Tctl запасной вариант), ОЗУ — занято/всего, ГП и VRAM — через nvidia-smi (или sysfs AMD), ТЕМП ГП — температура видеокарты. На Linux FPS берётся из лога MangoHud (библиотеки уже встроены), на Windows — через встроенный PresentMon (запускается автоматически при старте игры из лаунчера). Настройки применяются кнопкой СОХРАНИТЬ.</em>
       </section>
+      <section class="set-section" data-cat="updates">
+        <div class="set-title"><span class="dot dot-ready">■</span> ОБНОВЛЕНИЯ ЛАУНЧЕРА</div>
+        <div class="auth-row">
+          <div class="auth-state off" id="updateState">ТЕКУЩАЯ ВЕРСИЯ: ...</div>
+          <div class="auth-actions">
+            <button type="button" class="btn" id="updateCheckBtn">ПРОВЕРИТЬ ОБНОВЛЕНИЯ</button>
+          </div>
+        </div>
+        <div id="updateBox" hidden>
+          <div class="update-title" id="updateTitle"></div>
+          <div class="update-notes" id="updateNotes"></div>
+          <div class="progress" id="updateProgressBox" hidden><div class="progress-fill" id="updateBar" style="width:0%"></div></div>
+          <div class="update-status" id="updateProgressText"></div>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary" id="updateInstallBtn">СКАЧАТЬ И УСТАНОВИТЬ</button>
+          </div>
+        </div>
+        <em class="hint-note">Лаунчер проверяет обновления в публичном репозитории релизов 812web-lab/812GLauncher-releases: там лежат только готовые AppImage и exe, без исходного кода. На Linux лаунчер подменяет свой AppImage и перезапускается, на Windows запускает тихий установщик. Игры и настройки сохраняются.</em>
+      </section>
+
     </form>
   </div>
 
