@@ -621,13 +621,22 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         cancel("epic:CancelMe").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(500));
+        // Ждём, пока процесс действительно исчезнет из /proc: на медленном CI
+        // и при переиспользовании PID-таблицы 500 мс может не хватить.
+        let mut gone = false;
+        for _ in 0..100 {
+            if !std::path::Path::new(&format!("/proc/{pid}")).exists() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         let st = load().get("epic:CancelMe").cloned().unwrap();
         std::env::remove_var("812GLAUNCHER_HOME");
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(st.state, "cancelled");
         assert_eq!(st.message, "отменено");
-        assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists(), "процесс legendary должен быть завершён");
+        assert!(gone, "процесс legendary должен быть завершён");
     }
 
     #[test]
