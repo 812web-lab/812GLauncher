@@ -39,11 +39,11 @@
     "resources": {
       "resources/bin/legendary-linux-x64": "bin/legendary-linux-x64",
       "resources/bin/legendary-windows-x64.exe": "bin/legendary-windows-x64.exe",
-      "resources/mangohud/x86_64/libMangoHud.so": "mangohud/x86_64/libMangoHud.so",
-      "resources/mangohud/x86/libMangoHud.so": "mangohud/x86/libMangoHud.so",
       "resources/mangohud/LICENSE": "mangohud/LICENSE",
       "resources/bin/PresentMon.exe": "bin/PresentMon.exe",
-      "resources/presentmon/LICENSE": "presentmon/LICENSE"
+      "resources/presentmon/LICENSE": "presentmon/LICENSE",
+      "resources/mangohud/x86_64/libMangoHud.so.gz": "mangohud/x86_64/libMangoHud.so.gz",
+      "resources/mangohud/x86/libMangoHud.so.gz": "mangohud/x86/libMangoHud.so.gz"
     },
     "linux": {
       "appimage": {

@@ -2,6 +2,7 @@
 //! Tauri кладёт файлы из `src-tauri/resources` в resource_dir; при старте оболочка
 //! раскладывает их в постоянные папки данных, чтобы не зависеть от пути AppImage.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 fn copy_if_changed(src: &Path, dest: &Path, executable: bool) -> Option<PathBuf> {
@@ -123,6 +124,31 @@ fn write_mangohud_manifest(lib_path: &Path, layer_dir: &Path, arch: &str) -> Opt
     Some(path)
 }
 
+/// Распаковывает gzip-ресурс в файл, если содержимое изменилось.
+/// Библиотеки MangoHud лежат в ресурсах сжатыми (`.so.gz`), чтобы `linuxdeploy` при сборке
+/// AppImage на Ubuntu не пытался проверять ldd у бинарников, собранных на более новом Arch.
+fn decompress_gz_if_changed(src: &Path, dest: &Path) -> Option<PathBuf> {
+    let compressed = std::fs::read(src).ok()?;
+    let mut decoder = flate2::read::GzDecoder::new(&compressed[..]);
+    let mut bytes = Vec::new();
+    decoder.read_to_end(&mut bytes).ok()?;
+    if let Ok(d) = std::fs::read(dest) {
+        if d == bytes {
+            return Some(dest.to_path_buf());
+        }
+    }
+    if let Some(parent) = dest.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = dest.with_extension(format!("part{}", std::process::id()));
+    if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, dest).is_ok() {
+        Some(dest.to_path_buf())
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+        None
+    }
+}
+
 /// Раскладывает встроенные библиотеки MangoHud в `data_dir/mangohud/lib` и, если в системе
 /// нет системного MangoHud, добавляет пользовательский Vulkan implicit layer для Arch Linux.
 pub fn install_bundled_mangohud(resource_dir: &Path) -> Vec<PathBuf> {
@@ -133,9 +159,9 @@ pub fn install_bundled_mangohud(resource_dir: &Path) -> Vec<PathBuf> {
         let data = crate::overlay::mangohud_dir().join("lib");
         let layer_dir = user_implicit_layer_dir();
         for (arch, sub) in [("x86_64", "x86_64"), ("x86", "x86")] {
-            let src = res.join(sub).join("libMangoHud.so");
+            let src = res.join(sub).join("libMangoHud.so.gz");
             let dest = data.join(sub).join("libMangoHud.so");
-            if let Some(p) = copy_if_changed(&src, &dest, false) {
+            if let Some(p) = decompress_gz_if_changed(&src, &dest) {
                 out.push(p.clone());
                 if !system_mangohud_manifest_exists(arch) {
                     if let Some(m) = write_mangohud_manifest(&p, &layer_dir, arch) {
