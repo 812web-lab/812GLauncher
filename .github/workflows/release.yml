@@ -50,7 +50,7 @@ jobs:
           fi
           chmod +x src-tauri/resources/bin/legendary-linux-x64 || true
           printf '{"version":"%s"}\n' "$VERSION" > src-tauri/tauri.release.conf.json
-          tauri build --bundles appimage --config src-tauri/tauri.release.conf.json
+          tauri build --bundles appimage --config src-tauri/tauri.release.conf.json -vv
           mkdir -p dist
           find src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -exec cp {} dist/ \;
           ls -lh dist
