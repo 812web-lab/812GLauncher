@@ -38,6 +38,9 @@ jobs:
         run: cargo test -p launcher-core
       - name: Build AppImage
         shell: bash
+        env:
+          # На раннерах GitHub без /dev/fuse AppImage-инструменты linuxdeploy запускаются через распаковку.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           set -euo pipefail
           VERSION="${RAW_VERSION#v}"
